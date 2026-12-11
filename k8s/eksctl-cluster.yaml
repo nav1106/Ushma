@@ -1,0 +1,27 @@
+# The Ushma Kubernetes cluster (Amazon EKS).
+# Create:  eksctl create cluster -f eksctl-cluster.yaml     (takes 15 to 20 minutes)
+# Delete:  eksctl delete cluster -f eksctl-cluster.yaml     (do this when you are done, it stops the billing)
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: ushma
+  region: us-east-1
+  # No "version" on purpose: eksctl picks the current default, which is in standard support.
+  # Pinning an old version would move the cluster to extended support at six times the price.
+
+vpc:
+  nat:
+    gateway: Disable      # nodes sit in public subnets, so no NAT gateway is needed (saves 0.045 USD/hour)
+
+iam:
+  withOIDC: true          # lets pods get AWS permissions through a service account (IRSA)
+
+managedNodeGroups:
+  - name: workers
+    instanceType: t3.large   # 2 vCPU, 8 GB. Forecast training is the heavy part, so not t3.medium.
+    desiredCapacity: 2
+    minSize: 2
+    maxSize: 2
+    volumeSize: 20
+    labels: { app: ushma }

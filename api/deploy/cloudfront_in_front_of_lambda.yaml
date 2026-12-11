@@ -1,0 +1,49 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CloudFront in front of the mhw-api Lambda Function URL (dashboard at /app/ plus the API)
+
+Parameters:
+  FunctionUrlHost:
+    Type: String
+    Description: Host part of your Function URL only, e.g. abc123.lambda-url.us-east-1.on.aws (no https://, no slash)
+    AllowedPattern: "^[a-z0-9]+\\.lambda-url\\.[a-z0-9-]+\\.on\\.aws$"
+
+Resources:
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Marine heatwave watch (API and dashboard)
+        HttpVersion: http2
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: api
+            DomainName: !Ref FunctionUrlHost
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+        # Data and API answers: never cached, so users always see the latest run.
+        DefaultCacheBehavior:
+          TargetOriginId: api
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+        # The website files (page, scripts, fonts) are cached at the edge.
+        CacheBehaviors:
+          - PathPattern: /app/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6        # Managed-CachingOptimized
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+
+Outputs:
+  DashboardUrl:
+    Value: !Sub "https://${Distribution.DomainName}/app/"
+  DistributionId:
+    Value: !Ref Distribution

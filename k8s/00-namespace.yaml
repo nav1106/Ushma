@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ushma
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ushma-config
+  namespace: ushma
+data:
+  BUCKET_NAME: mhw-cloud-548185497067
+  TABLE_NAME: mhw-model-scores
+  STATE_TABLE: mhw-alert-state
+  TOPIC_ARN: arn:aws:sns:us-east-1:548185497067:mhw-heatwave-alerts
+  ALERT_MODE: log          # change to "send" to really email subscribers
+  AWS_DEFAULT_REGION: us-east-1
+  BEDROCK_MODEL_ID: amazon.nova-lite-v1:0   # the model that writes the daily briefing
+  BEDROCK_REGION: us-east-1
+  ATHENA_WORKGROUP: ushma
+  ATHENA_DATABASE: mhw

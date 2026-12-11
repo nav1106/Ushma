@@ -1,0 +1,61 @@
+# The website and API (image mhw-api:k8s), 2 copies behind a load balancer.
+# The service account "ushma-app" is created by eksctl and carries the AWS permissions.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ushma-api
+  namespace: ushma
+  labels: { app: ushma-api }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: ushma-api }
+  template:
+    metadata:
+      labels: { app: ushma-api }
+    spec:
+      serviceAccountName: ushma-app
+      containers:
+        - name: api
+          image: 548185497067.dkr.ecr.us-east-1.amazonaws.com/mhw-api:k8s
+          imagePullPolicy: Always   # so 'rollout restart' picks up a newly pushed image
+          command: ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+          ports: [{ containerPort: 8000 }]
+          envFrom: [{ configMapRef: { name: ushma-config } }]
+          resources:
+            requests: { cpu: 200m, memory: 384Mi }
+            limits: { cpu: 800m, memory: 768Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ushma-api
+  namespace: ushma
+spec:
+  type: LoadBalancer        # AWS creates a load balancer with a public address
+  selector: { app: ushma-api }
+  ports:
+    - port: 80
+      targetPort: 8000
+---
+# Optional: adds copies when the API is busy. Needs metrics-server (see the guide, step 9).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ushma-api
+  namespace: ushma
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: ushma-api }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 60 } }

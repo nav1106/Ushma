@@ -1,0 +1,68 @@
+{
+  "Comment": "Backfill: run the month-processing Lambda for every month in the input, max_concurrency at a time. One failed month is recorded and does not stop the rest.",
+  "StartAt": "ProcessMonths",
+  "States": {
+    "ProcessMonths": {
+      "Type": "Map",
+      "ItemsPath": "$.items",
+      "MaxConcurrencyPath": "$.max_concurrency",
+      "ItemProcessor": {
+        "ProcessorConfig": { "Mode": "INLINE" },
+        "StartAt": "ProcessOneMonth",
+        "States": {
+          "ProcessOneMonth": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "arn:aws:lambda:us-east-1:548185497067:function:mhw-process-month",
+              "Payload.$": "$"
+            },
+            "ResultSelector": {
+              "month.$": "$.Payload.month",
+              "status.$": "$.Payload.status"
+            },
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 6,
+                "BackoffRate": 2.0
+              },
+              {
+                "ErrorEquals": ["States.TaskFailed"],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 1,
+                "BackoffRate": 1.0
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": ["States.ALL"],
+                "ResultPath": "$.error",
+                "Next": "RecordFailure"
+              }
+            ],
+            "End": true
+          },
+          "RecordFailure": {
+            "Type": "Pass",
+            "Parameters": {
+              "month.$": "$.month",
+              "status": "failed",
+              "error.$": "$.error.Error"
+            },
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.results",
+      "OutputPath": "$.results",
+      "End": true
+    }
+  }
+}

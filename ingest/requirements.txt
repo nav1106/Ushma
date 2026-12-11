@@ -1,0 +1,5 @@
+xarray==2024.7.0
+netCDF4==1.7.1
+numpy==1.26.4
+pandas==2.2.2
+boto3==1.34.162

@@ -1,0 +1,78 @@
+{
+  "Comment": "Weekly: train one Random Forest per region (parallel), then check whether any region needs an alert.",
+  "StartAt": "TrainRegions",
+  "States": {
+    "TrainRegions": {
+      "Type": "Map",
+      "ItemsPath": "$.items",
+      "MaxConcurrencyPath": "$.max_concurrency",
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "TrainOneRegion",
+        "States": {
+          "TrainOneRegion": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "arn:aws:lambda:us-east-1:548185497067:function:mhw-train-forecast",
+              "Payload.$": "$"
+            },
+            "ResultSelector": {
+              "region.$": "$.Payload.region",
+              "status.$": "$.Payload.status",
+              "based_on_week_ending.$": "$.Payload.based_on_week_ending",
+              "alerts.$": "$.Payload.alerts"
+            },
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 4,
+                "BackoffRate": 2.0
+              }
+            ],
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.results",
+      "Next": "SendAlerts"
+    },
+    "SendAlerts": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:548185497067:function:mhw-alert",
+        "Payload": {
+          "source": "weekly-train"
+        }
+      },
+      "ResultSelector": {
+        "mode.$": "$.Payload.mode",
+        "regions.$": "$.Payload.regions"
+      },
+      "ResultPath": "$.alerts",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 4,
+          "BackoffRate": 2.0
+        }
+      ],
+      "End": true
+    }
+  }
+}

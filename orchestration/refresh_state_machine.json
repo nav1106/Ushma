@@ -1,0 +1,102 @@
+{
+  "Comment": "Daily refresh: plan which months are missing or recent, process them, then re-run heatwave detection. Any failure makes the whole execution FAILED on purpose, so it is visible.",
+  "StartAt": "PlanRefresh",
+  "States": {
+    "PlanRefresh": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:548185497067:function:mhw-plan-refresh",
+        "Payload.$": "$"
+      },
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 4,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Next": "ProcessMonths"
+    },
+    "ProcessMonths": {
+      "Type": "Map",
+      "ItemsPath": "$.items",
+      "MaxConcurrencyPath": "$.max_concurrency",
+      "ItemProcessor": {
+        "ProcessorConfig": { "Mode": "INLINE" },
+        "StartAt": "ProcessOneMonth",
+        "States": {
+          "ProcessOneMonth": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "arn:aws:lambda:us-east-1:548185497067:function:mhw-process-month",
+              "Payload.$": "$"
+            },
+            "ResultSelector": {
+              "month.$": "$.Payload.month",
+              "status.$": "$.Payload.status"
+            },
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 6,
+                "BackoffRate": 2.0
+              },
+              {
+                "ErrorEquals": ["States.TaskFailed"],
+                "IntervalSeconds": 10,
+                "MaxAttempts": 1,
+                "BackoffRate": 1.0
+              }
+            ],
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.results",
+      "Next": "MergeAndDetect"
+    },
+    "MergeAndDetect": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:548185497067:function:mhw-merge-detect",
+        "Payload": {}
+      },
+      "ResultSelector": {
+        "chunks_read.$": "$.Payload.chunks_read",
+        "regions.$": "$.Payload.regions"
+      },
+      "ResultPath": "$.merge",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 10,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "End": true
+    }
+  }
+}

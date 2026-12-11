@@ -1,0 +1,41 @@
+# Weekly training: one Job with 3 pods running at the same time, one per region.
+# Same image as the Lambda mhw-train-forecast (mhw-train), only the start command differs.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ushma-forecast
+  namespace: ushma
+spec:
+  schedule: "30 19 * * 4"          # Thursday 19:30
+  timeZone: "Asia/Kolkata"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      completions: 3
+      parallelism: 3
+      completionMode: Indexed      # pod 0, 1, 2 get JOB_COMPLETION_INDEX
+      backoffLimit: 2              # retry a failed pod twice
+      ttlSecondsAfterFinished: 604800
+      template:
+        spec:
+          serviceAccountName: ushma-app
+          restartPolicy: Never
+          containers:
+            - name: forecast
+              image: 548185497067.dkr.ecr.us-east-1.amazonaws.com/mhw-train:latest
+              envFrom: [{ configMapRef: { name: ushma-config } }]
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  case "$JOB_COMPLETION_INDEX" in
+                    0) REGION=arabian_sea ;;
+                    1) REGION=bay_of_bengal ;;
+                    *) REGION=indian_coast ;;
+                  esac
+                  export REGION
+                  python -c "import os, json, forecast_handler as h; print(json.dumps(h.handler({'region': os.environ['REGION']}, None), default=str))"
+              resources:
+                requests: { cpu: "1", memory: 2Gi }
+                limits: { cpu: "1500m", memory: 3Gi }

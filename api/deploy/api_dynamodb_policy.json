@@ -1,0 +1,7 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "dynamodb:Query",
+      "Resource": "arn:aws:dynamodb:us-east-1:548185497067:table/mhw-model-scores" }
+  ]
+}

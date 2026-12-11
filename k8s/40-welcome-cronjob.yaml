@@ -1,0 +1,31 @@
+# Every 5 minutes: find people who have just confirmed their email subscription and send each of them
+# a welcome email with the current conditions (and how long a running heatwave has lasted).
+# Uses the same image as the website (mhw-api:k8s); only the start command differs.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ushma-welcome
+  namespace: ushma
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          serviceAccountName: ushma-app
+          restartPolicy: Never
+          containers:
+            - name: welcome
+              image: 548185497067.dkr.ecr.us-east-1.amazonaws.com/mhw-api:k8s
+              imagePullPolicy: Always
+              envFrom: [{ configMapRef: { name: ushma-config } }]
+              command: ["python", "-c", "import app, extras; print(extras.send_welcomes())"]
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { cpu: 300m, memory: 256Mi }

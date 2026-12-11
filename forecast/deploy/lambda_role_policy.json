@@ -1,0 +1,11 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::mhw-cloud-548185497067/processed/*_weekly.csv" },
+    { "Effect": "Allow", "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::mhw-cloud-548185497067/results/forecast/*" },
+    { "Effect": "Allow", "Action": "dynamodb:PutItem",
+      "Resource": "arn:aws:dynamodb:us-east-1:548185497067:table/mhw-model-scores" }
+  ]
+}

@@ -1,0 +1,28 @@
+# Weekly alert check, 20 minutes after training has finished (image mhw-alert).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ushma-alert
+  namespace: ushma
+spec:
+  schedule: "50 19 * * 4"          # Thursday 19:50
+  timeZone: "Asia/Kolkata"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 604800
+      template:
+        spec:
+          serviceAccountName: ushma-app
+          restartPolicy: Never
+          containers:
+            - name: alert
+              image: 548185497067.dkr.ecr.us-east-1.amazonaws.com/mhw-alert:latest
+              envFrom: [{ configMapRef: { name: ushma-config } }]
+              command: ["python", "-c", "import json, alert_handler as h; print(json.dumps(h.handler({}, None), default=str))"]
+              resources:
+                requests: { cpu: 100m, memory: 128Mi }
+                limits: { cpu: 500m, memory: 256Mi }
